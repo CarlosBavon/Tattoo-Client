@@ -1,12 +1,4 @@
-.fourofour{
-    color: red;
-    font-size: 2em;
-}
-.page-not-found{
-    color: #333;
-    font-size: 1.5em;
-}
-.page-not-found-text{
-    color: #666;
-    font-size: 1.2em;
-}
+.notfound { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.75rem; padding-inline: 1.25rem; min-height: 80vh; }
+.fourofour { font-family: var(--font-display); font-weight: 400; font-size: clamp(6rem, 25vw, 14rem); line-height: 0.9; letter-spacing: 0.08em; color: var(--primary-color); }
+.page-not-found { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.75rem, 5vw, 3rem); letter-spacing: 0.1em; }
+.page-not-found-text { color: var(--line-color); max-width: 40ch; margin-bottom: 0.75rem; }

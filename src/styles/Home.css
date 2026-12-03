@@ -6,7 +6,7 @@
 
 .hero {
   min-height: 100vh;
-  min-height: 100dvh; /* accounts for mobile browser UI */
+  min-height: 100dvh;
   width: 100%;
   background-image: url("../assets/images/hero.png");
   background-size: cover;
@@ -131,14 +131,6 @@
   background: var(--line-color);
 }
 
-.premium-inks,
-.expert-artists,
-.clean-safe,
-.aftercare-support {
-  display: flex;
-  color: var(--primary-color);
-}
-
 .shop-desc-text {
   letter-spacing: 0.05em;
   line-height: 1.5;
@@ -160,8 +152,6 @@
   margin-right: 0.5rem;
 }
 
-/* Tablet: wrap the 4 info columns into 2x2, drop the vertical dividers
-   since they no longer line up correctly once items wrap */
 @media (max-width: 900px) {
   .shop-description > div {
     flex: 1 1 45%;
@@ -171,7 +161,6 @@
   }
 }
 
-/* Mobile: stack info columns, buttons full-width, tighten hero spacing */
 @media (max-width: 560px) {
   .hero-content {
     padding-right: 1.25rem;
@@ -197,8 +186,6 @@
   }
 }
 
-/* Short/landscape screens (phones sideways): 100dvh + 12rem padding
-   would push content off-screen, so relax the height and padding */
 @media (max-height: 500px) and (orientation: landscape) {
   .hero {
     min-height: auto;

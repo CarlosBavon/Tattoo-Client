@@ -1,6 +1,13 @@
 import { Link } from 'react-router-dom';
 import '../styles/Home.css';
 
+const FEATURES = [
+    ['fa-regular fa-gem', 'Premium Inks', 'High-quality, safe inks for vibrant tattoos.'],
+    ['fa-solid fa-pen-clip', 'Expert Artists', 'Skilled artists with years of experience.'],
+    ['fa-solid fa-shield-halved', 'Clean & Safe', 'Strict hygiene protocols for your safety.'],
+    ['fa-solid fa-heart', 'Aftercare Support', 'Guidance to help your tattoo heal properly.'],
+];
+
 function Home() {
     return (
         <div className="hero">
@@ -10,47 +17,20 @@ function Home() {
                 <h3 className="hero-subtitle">THAT TELL YOUR STORY</h3>
                 <p className="hero-description">Custom tattoos. Clean lines. Bold designs. <br /> Made by artists who care.</p>
                 <div className="hero-buttons">
-                    <Link to="/book" className="hero-button-book">BOOK YOUR SPOT</Link>
+                    <Link to="/booking" className="hero-button-book">BOOK YOUR SPOT</Link>
                     <Link to="/gallery" className="hero-button-gallery">VIEW GALLERY</Link>
                 </div>
             </div>
             <div className="shop-description">
-                <div className="premium-inks">
-                    <div className="shop-desc-icon">
-                        <i class="fa-regular fa-gem"></i>
+                {FEATURES.map(([icon, title, text]) => (
+                    <div key={title}>
+                        <div className="shop-desc-icon"><i className={icon}></i></div>
+                        <div className="shop-desc-text">
+                            <h3>{title}</h3>
+                            <p>{text}</p>
+                        </div>
                     </div>
-                    <div className="shop-desc-text">
-                        <h3>Premium Inks</h3>
-                        <p>High-quality, safe inks for vibrant tattoos.</p>
-                    </div>
-                </div>
-                <div className="expert-artists">
-                    <div className="shop-desc-icon">
-                        <i class="fa-solid fa-pen-clip"></i>
-                    </div>
-                    <div className="shop-desc-text">
-                        <h3>Expert Artists</h3>
-                        <p>Skilled artists with years of experience.</p>
-                    </div>
-                </div>
-                <div className="clean-safe">
-                    <div className="shop-desc-icon">
-                        <i class="fa-solid fa-shield-halved"></i>
-                    </div>
-                    <div className="shop-desc-text">
-                        <h3>Clean & Safe</h3>
-                        <p>Strict hygiene protocols for your safety.</p>
-                    </div>
-                </div>
-                <div className="aftercare-support">
-                    <div className="shop-desc-icon">
-                        <i class="fa-solid fa-heart"></i>
-                    </div>
-                    <div className="shop-desc-text">
-                        <h3>Aftercare Support</h3>
-                        <p>Guidance to help your tattoo heal properly.</p>
-                    </div>
-                </div>
+                ))}
             </div>
         </div>
     );

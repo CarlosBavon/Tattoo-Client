@@ -1,0 +1,38 @@
+/* Extra styles for the email + calendar booking page. Uses the theme variables from global.css. */
+
+.price-note { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: center; margin-top: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--primary-color); background: rgba(194, 135, 73, 0.1); line-height: 1.5; font-size: 0.95rem; }
+.price-note strong { color: var(--primary-color); font-family: var(--font-display); font-size: 1.3rem; letter-spacing: 0.1em; font-weight: 400; }
+.price-note span { color: #d6d3d1; flex: 1 1 280px; }
+.price-note a, .price-box a { color: var(--text-color); text-underline-offset: 3px; white-space: nowrap; }
+.price-note a:hover, .price-box a:hover { color: var(--primary-color); }
+
+.price-box { display: grid; gap: 0.4rem; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--primary-color); font-size: 0.92rem; line-height: 1.5; color: #d6d3d1; }
+
+.stepper { grid-template-columns: repeat(5, 1fr); }
+
+/* upload */
+.dropzone { display: grid; justify-items: center; gap: 0.4rem; text-align: center; padding: 1.75rem 1rem; border: 2px dashed var(--border); background: var(--surface); cursor: pointer; font-size: 0.95rem; transition: border-color 0.2s ease, background-color 0.2s ease; }
+.dropzone svg { font-size: 1.75rem; color: var(--primary-color); }
+.dropzone:hover, .dropzone.dragging { border-color: var(--primary-color); background: rgba(194, 135, 73, 0.08); }
+.field:has(#b-file:focus-visible) .dropzone { outline: 2px solid var(--primary-color); outline-offset: 3px; }
+.upload-preview { display: flex; gap: 1rem; align-items: flex-start; padding: 0.75rem; background: var(--surface); border: 1px solid var(--border); }
+.upload-preview img { width: min(45%, 220px); max-height: 260px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+.upload-preview > div { display: grid; gap: 0.5rem; min-width: 0; justify-items: start; }
+.file-name { font-size: 0.9rem; word-break: break-all; }
+.file-size { font-size: 0.8rem; }
+.upload-preview .btn { padding: 0.55rem 1rem; font-size: 0.95rem; }
+
+.summary-thumb { width: 100%; max-height: 180px; object-fit: cover; border: 1px solid var(--border); }
+
+/* feedback */
+.server-error { padding: 0.85rem 1rem; border: 1px solid var(--danger); background: rgba(239, 125, 118, 0.1); color: var(--danger); font-size: 0.92rem; line-height: 1.5; }
+.ref { font-family: var(--font-display); font-size: 1.5rem; letter-spacing: 0.15em; color: var(--primary-color); font-weight: 400; }
+
+/* honeypot field: hidden from people, visible to bots */
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+@media (max-width: 700px) {
+  .stepper { grid-template-columns: repeat(5, auto); }
+  .upload-preview { flex-direction: column; }
+  .upload-preview img { width: 100%; max-height: 280px; }
+}

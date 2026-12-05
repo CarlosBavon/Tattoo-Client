@@ -82,15 +82,31 @@ async function deleteEvent(id) {
   }
 }
 
-async function findByRef(ref) {
+async function findByRef(ref, sinceDays = 1) {
   const r = await getCalendar().events.list({
     calendarId: calendarId(),
     privateExtendedProperty: `ref=${ref}`,
-    timeMin: new Date(Date.now() - 86400000).toISOString(),
+    timeMin: new Date(Date.now() - sinceDays * 86400000).toISOString(),
     maxResults: 5,
     singleEvents: true,
   });
   return (r.data.items || []).find((e) => e.status !== "cancelled") || null;
 }
 
-module.exports = { takenSlots, isFree, createEvent, getEvent, deleteEvent, findByRef };
+async function listBookingEvents(timeMin, timeMax) {
+  const r = await getCalendar().events.list({
+    calendarId: calendarId(),
+    timeMin: timeMin.toISOString(),
+    timeMax: timeMax.toISOString(),
+    singleEvents: true,
+    orderBy: "startTime",
+    maxResults: 250,
+  });
+  return (r.data.items || []).filter((e) => e.status !== "cancelled" && e.extendedProperties?.private?.ref);
+}
+
+async function patchPrivate(eventId, props) {
+  await getCalendar().events.patch({ calendarId: calendarId(), eventId, requestBody: { extendedProperties: { private: props } } });
+}
+
+module.exports = { takenSlots, isFree, createEvent, getEvent, deleteEvent, findByRef, listBookingEvents, patchPrivate };

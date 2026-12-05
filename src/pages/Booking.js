@@ -314,7 +314,7 @@ function Booking() {
 
                 <div className={`field ${errors.file ? "has-error" : ""}`}>
                   <span className="label" id="b-file-label">Picture of the tattoo you want (optional)</span>
-                  {preview ? (
+                  {file && preview ? (
                     <div className="upload-preview">
                       <img src={preview} alt="Preview of your reference tattoo" />
                       <div>

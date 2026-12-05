@@ -3,6 +3,7 @@ import logo from "../assets/images/logo.png";
 import { Link, NavLink } from "react-router-dom";
 import "../styles/Navbar.css";
 import Social from "./Social";
+import { useAuth } from "../context/AuthContext";
 
 const LINKS = [
     ["Artists", "/artists"],
@@ -15,6 +16,7 @@ const LINKS = [
 
 function Navbar() {
     const [menuOpen, setMenuOpen] = useState(false);
+    const { isAdmin } = useAuth();
     const toggleMenu = () => setMenuOpen((prev) => !prev);
     const closeMenu = () => setMenuOpen(false);
 
@@ -34,6 +36,11 @@ function Navbar() {
                             <NavLink to={to} onClick={closeMenu}>{label}</NavLink>
                         </li>
                     ))}
+                    {isAdmin && (
+                        <li>
+                            <NavLink to="/admin" className="admin-link" onClick={closeMenu}>Admin</NavLink>
+                        </li>
+                    )}
                 </ul>
 
                 <Link to="/booking" className="book-now-button" onClick={closeMenu}>

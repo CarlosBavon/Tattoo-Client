@@ -16,6 +16,11 @@ async function envCheck() {
     if (process.env[k]) ok(`${k} is set`);
     else { bad(`${k} is missing`); good = false; }
   }
+  for (const k of ["GOOGLE_CLIENT_ID", "ADMIN_SESSION_SECRET"]) {
+    if (process.env[k]) ok(`${k} is set (admin page)`);
+    else { bad(`${k} is missing (needed for the admin page)`); good = false; }
+  }
+  if (!process.env.ADMIN_EMAILS && !process.env.ADMIN_GOOGLE_IDS) { bad("Set ADMIN_EMAILS (or ADMIN_GOOGLE_IDS) so someone can log in to the admin page"); good = false; }
   if (!process.env.CANCEL_SECRET) hint("Generate one: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" then paste it as CANCEL_SECRET=... in .env");
   if (!good) hint("Open server/.env (copy of .env.example, no .txt on the end) and fill the missing values.");
   return good;

@@ -1,0 +1,72 @@
+/* Admin page + gallery media. Uses the theme variables from global.css. */
+
+/* nav button shown only to signed-in admins */
+.nav-links li a.admin-link { color: var(--primary-color); border: 1px solid var(--primary-color); padding: 0.4rem 0.8rem; }
+.nav-links li a.admin-link:hover, .nav-links li a.admin-link.active { background: var(--primary-color); color: var(--secondary-color); border-bottom: 1px solid var(--primary-color); padding-bottom: 0.4rem; }
+
+/* gallery media (photos + videos from the admin) */
+.media { width: 100%; height: auto; display: block; background: var(--surface-2); }
+.gallery-item { position: relative; }
+.video-badge { position: absolute; top: 0.6rem; left: 0.6rem; display: inline-flex; gap: 0.4rem; align-items: center; padding: 0.25rem 0.55rem; background: rgba(0, 0, 0, 0.75); border: 1px solid var(--primary-color); color: var(--text-color); font-size: 0.75rem; }
+.lightbox .media { max-height: 68vh; object-fit: contain; background: #000; }
+.pad { padding: 1.5rem; }
+
+/* login */
+.admin-login { display: grid; gap: 1rem; max-width: 420px; }
+.google-btn { min-height: 44px; }
+
+/* header bar + tabs */
+.admin-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1.25rem 0; }
+.admin-user { display: flex; gap: 0.75rem; align-items: center; min-width: 0; }
+.admin-user img { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 1px solid var(--border); }
+.admin-user div { display: grid; font-size: 0.9rem; min-width: 0; }
+.admin-user span { overflow: hidden; text-overflow: ellipsis; }
+.admin-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); }
+.admin-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--line-color); font-family: var(--font-display); font-size: 1.4rem; letter-spacing: 0.12em; padding: 0.6rem 1.25rem; cursor: pointer; margin-bottom: -1px; }
+.admin-tab:hover { color: var(--text-color); }
+.admin-tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+
+.btn.small { padding: 0.5rem 0.9rem; font-size: 0.95rem; letter-spacing: 0.1em; }
+.admin-panel { display: grid; gap: 1.25rem; }
+.admin-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; }
+.admin-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.admin-search { background: var(--surface); color: var(--text-color); border: 1px solid var(--border); padding: 0.55rem 0.8rem; font: inherit; font-size: 0.9rem; min-width: min(100%, 240px); color-scheme: dark; }
+.admin-search:focus { outline: none; border-color: var(--primary-color); }
+.admin-note { padding: 0.75rem 1rem; border: 1px solid var(--ok); background: rgba(127, 207, 132, 0.1); color: var(--ok); font-size: 0.92rem; }
+
+/* bookings */
+.booking-list { list-style: none; display: grid; gap: 1rem; }
+.booking-card { display: grid; gap: 0.9rem; padding: 1.1rem; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--primary-color); }
+.booking-head { display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; }
+.booking-when { font-size: 0.85rem; color: var(--primary-color); letter-spacing: 0.04em; }
+.booking-title { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; letter-spacing: 0.08em; line-height: 1.2; }
+.booking-title .muted { font-family: var(--font-body); font-size: 0.85rem; letter-spacing: 0; }
+.badge { padding: 0.2rem 0.6rem; font-size: 0.75rem; border: 1px solid var(--primary-color); color: var(--primary-color); white-space: nowrap; }
+.badge.completed { border-color: var(--ok); color: var(--ok); }
+.badge.no-show { border-color: var(--danger); color: var(--danger); }
+.booking-details { display: grid; gap: 0.6rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.booking-details dt { font-size: 0.72rem; color: var(--line-color); }
+.booking-details dd { font-size: 0.92rem; word-break: break-word; }
+.booking-details a { color: var(--text-color); text-underline-offset: 3px; }
+.booking-details a:hover { color: var(--primary-color); }
+.booking-idea { font-size: 0.92rem; line-height: 1.55; color: #d6d3d1; }
+.booking-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* upload + gallery manager */
+.admin-upload { max-width: 720px; }
+.admin-upload .upload-preview video { width: min(45%, 240px); max-height: 260px; border: 1px solid var(--border); flex-shrink: 0; background: #000; }
+.progress { position: relative; height: 1.75rem; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.progress div { height: 100%; background: var(--primary-color); transition: width 0.2s ease; }
+.progress span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.8rem; mix-blend-mode: difference; color: #fff; }
+.admin-grid { list-style: none; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+.admin-tile { display: grid; gap: 0.4rem; align-content: start; padding: 0.6rem; background: var(--surface); border: 1px solid var(--border); }
+.admin-thumb { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--surface-2); }
+.admin-thumb img, .admin-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.admin-tile-title { font-size: 0.9rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-tile-meta { font-size: 0.78rem; }
+
+@media (max-width: 700px) {
+  .admin-tab { flex: 1; padding-inline: 0.5rem; }
+  .admin-upload .upload-preview video { width: 100%; }
+  .booking-head { flex-direction: column; }
+}

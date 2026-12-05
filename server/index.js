@@ -1,6 +1,8 @@
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const crypto = require("crypto");
+const fs = require("fs");
+const { REFS_DIR, GALLERY_DIR } = require("./storage");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -13,10 +15,11 @@ const { sendEmails, sendCancellationEmails } = require("./mailer");
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(helmet());
-app.use(cors({ origin: (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()), methods: ["GET", "POST"] }));
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(cors({ origin: (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()), methods: ["GET", "POST", "PATCH", "DELETE"] }));
 app.use(express.json({ limit: "10kb" }));
-app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }));
+app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false }));
+const bookingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 const handleUpload = (req, res, next) =>
@@ -72,7 +75,7 @@ app.get("/api/availability", async (req, res) => {
   }
 });
 
-app.post("/api/bookings", handleUpload, async (req, res) => {
+app.post("/api/bookings", bookingLimiter, handleUpload, async (req, res) => {
   if (!process.env.CANCEL_SECRET) {
     console.error("CANCEL_SECRET is missing in .env, so bookings are disabled.");
     return res.status(500).json({ error: "Booking is not set up yet. Please message us on WhatsApp." });
@@ -120,9 +123,17 @@ app.post("/api/bookings", handleUpload, async (req, res) => {
 
     const event = await createEvent({
       summary: booking.summary, description: booking.description, location: booking.location, start, end,
-      privateProps: { ref: id, clientName: booking.name, clientEmail: booking.email.toLowerCase(), service: booking.serviceName, artist: booking.artistName },
+      privateProps: {
+        ref: id, status: "booked", clientName: booking.name, clientEmail: booking.email.toLowerCase(), clientPhone: booking.phone,
+        service: booking.serviceName, artist: booking.artistName, size: booking.size, placement: booking.placement.slice(0, 120),
+        idea: booking.idea.slice(0, 900), agreedPrice: booking.agreedPrice, refImg: image ? `${id}.${image.ext}` : "",
+      },
     });
     booking.eventLink = event.htmlLink;
+    if (image) {
+      try { await fs.promises.writeFile(path.join(REFS_DIR, `${id}.${image.ext}`), image.buffer); }
+      catch (e) { console.error("Could not save reference image:", e.message); }
+    }
     booking.cancelToken = makeToken(event.id);
     booking.cancelUrl = `${SITE()}/cancel?t=${booking.cancelToken}`;
 
@@ -145,6 +156,10 @@ app.post("/api/bookings", handleUpload, async (req, res) => {
     res.status(502).json({ error: "We could not reserve that time right now. Please try again or message us on WhatsApp." });
   }
 });
+
+// ---------- gallery files + admin API ----------
+app.use("/media", express.static(GALLERY_DIR, { maxAge: "7d", index: false, setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
+app.use("/api", require("./adminRoutes"));
 
 // ---------- cancel a booking ----------
 const SITE = () => (process.env.SITE_URL || (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0]).trim().replace(/\/$/, "");
@@ -219,6 +234,6 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = process.env.PORT || 5000;
-const missing = ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "SMTP_USER", "SMTP_PASS", "CANCEL_SECRET"].filter((k) => !process.env[k]);
+const missing = ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "SMTP_USER", "SMTP_PASS", "CANCEL_SECRET", "GOOGLE_CLIENT_ID", "ADMIN_SESSION_SECRET"].filter((k) => !process.env[k]);
 if (missing.length) console.warn("WARNING: missing in .env:", missing.join(", "));
 app.listen(port, () => console.log(`Booking server running on port ${port}`));

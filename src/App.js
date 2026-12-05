@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import "./styles/global.css";
 import "./styles/Pages.css";
+import { AuthProvider } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
@@ -12,8 +13,9 @@ import Aftercare from "./pages/Aftercare";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Booking from "./pages/Booking";
+import CancelBooking from "./pages/CancelBooking";
+import Admin from "./pages/Admin";
 import PageNotFound from "./pages/PageNotFound";
-import CancelBooking from "./pages/CancelBooking"
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -27,7 +29,7 @@ function ScrollToTop() {
 function useHeaderHeight() {
   useEffect(() => {
     const el = document.querySelector(".navbar-container");
-    if (!el) return;
+    if (!el) return undefined;
     const set = () => document.documentElement.style.setProperty("--header-h", `${el.offsetHeight}px`);
     set();
     const ro = new ResizeObserver(set);
@@ -40,21 +42,24 @@ function App() {
   useHeaderHeight();
   return (
     <BrowserRouter>
-      <ScrollToTop />
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/artists" element={<Artists />} />
-        <Route path="/gallery" element={<Gallery />} />
-        <Route path="/services" element={<Services />} />
-        <Route path="/aftercare" element={<Aftercare />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="*" element={<PageNotFound />} />
-        <Route path="/cancel" element={<CancelBooking />} />
-      </Routes>
-      <Footer />
+      <AuthProvider>
+        <ScrollToTop />
+        <Navbar />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/artists" element={<Artists />} />
+          <Route path="/gallery" element={<Gallery />} />
+          <Route path="/services" element={<Services />} />
+          <Route path="/aftercare" element={<Aftercare />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/booking" element={<Booking />} />
+          <Route path="/cancel" element={<CancelBooking />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="*" element={<PageNotFound />} />
+        </Routes>
+        <Footer />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

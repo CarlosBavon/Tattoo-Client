@@ -1,31 +1,59 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faXmark, faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faXmark, faChevronLeft, faChevronRight, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { ARTISTS, GALLERY, STYLES } from "../data/siteData";
 import { PageHeader, ArtTile, CtaBand } from "../components/Ui";
+import "../styles/Admin.css";
+
+const API = process.env.REACT_APP_API_URL || "";
+
+// Photo or video from the admin, or a placeholder tile when there is no file yet
+function Media({ item, big = false }) {
+  if (!item.src) return <ArtTile label={item.title} seed={item.id} ratio={item.ratio || "4/5"} />;
+  if (item.type === "video") {
+    return big
+      ? <video className="media" src={item.src} controls autoPlay playsInline aria-label={item.title} />
+      : <video className="media" src={`${item.src}#t=0.1`} preload="metadata" muted playsInline aria-label={item.title} />;
+  }
+  return <img className="media" src={item.src} alt={item.title} loading={big ? "eager" : "lazy"} />;
+}
 
 function Gallery() {
   const [params] = useSearchParams();
+  const [uploaded, setUploaded] = useState(null); // null = still loading
   const [style, setStyle] = useState("All");
   const [artist, setArtist] = useState(params.get("artist") || "all");
   const [open, setOpen] = useState(null);
   const closeRef = useRef(null);
 
+  // Real uploads from the admin page. If there are none yet, show the sample tiles.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch(`${API}/api/gallery`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d) => setUploaded((d.items || []).map((i) => ({ ...i, src: `${API}${i.url}` }))))
+      .catch((e) => { if (e.name !== "AbortError") setUploaded([]); });
+    return () => ctrl.abort();
+  }, []);
+
+  const all = uploaded && uploaded.length ? uploaded : GALLERY;
   const list = useMemo(
-    () => GALLERY.filter((p) => (style === "All" || p.style === style) && (artist === "all" || p.artist === artist)),
-    [style, artist]
+    () => all.filter((p) => (style === "All" || p.style === style) && (artist === "all" || p.artist === artist)),
+    [all, style, artist]
   );
   const artistName = (id) => ARTISTS.find((a) => a.id === id)?.name ?? "";
   const current = open !== null ? list[open] : null;
+  const caption = (p) => [p.style, artistName(p.artist)].filter(Boolean).join(" · ") || "Saxon Tattoo";
+
+  const step = (d) => setOpen((i) => (i + d + list.length) % list.length);
 
   useEffect(() => {
-    if (open === null) return;
-    const step = (d) => setOpen((i) => (i + d + list.length) % list.length);
+    if (open === null) return undefined;
     const onKey = (e) => {
       if (e.key === "Escape") setOpen(null);
-      if (e.key === "ArrowRight") step(1);
-      if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "ArrowRight") setOpen((i) => (i + 1) % list.length);
+      if (e.key === "ArrowLeft") setOpen((i) => (i - 1 + list.length) % list.length);
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -37,7 +65,6 @@ function Gallery() {
   }, [open, list.length]);
 
   const clear = () => { setStyle("All"); setArtist("all"); };
-  const step = (d) => setOpen((i) => (i + d + list.length) % list.length);
 
   return (
     <main className="page">
@@ -59,7 +86,9 @@ function Gallery() {
           </label>
         </div>
 
-        {list.length === 0 ? (
+        {uploaded === null ? (
+          <p className="muted section" role="status">Loading gallery…</p>
+        ) : list.length === 0 ? (
           <div className="empty">
             <p>No pieces match those filters yet.</p>
             <button className="btn btn-outline" onClick={clear}>Clear filters</button>
@@ -68,8 +97,9 @@ function Gallery() {
           <section className="gallery-grid" aria-live="polite">
             {list.map((p, i) => (
               <button key={p.id} className="gallery-item" onClick={() => setOpen(i)} aria-label={`View ${p.title}`}>
-                <ArtTile src={p.src} label={p.title} seed={p.id} ratio={p.ratio} />
-                <span className="gallery-caption">{p.style} · {artistName(p.artist)}</span>
+                <Media item={p} />
+                {p.type === "video" && <span className="video-badge"><FontAwesomeIcon icon={faPlay} /> Video</span>}
+                <span className="gallery-caption">{caption(p)}</span>
               </button>
             ))}
           </section>
@@ -82,10 +112,10 @@ function Gallery() {
           <button ref={closeRef} className="lb-btn lb-close" onClick={() => setOpen(null)} aria-label="Close"><FontAwesomeIcon icon={faXmark} /></button>
           <button className="lb-btn lb-prev" onClick={(e) => { e.stopPropagation(); step(-1); }} aria-label="Previous piece"><FontAwesomeIcon icon={faChevronLeft} /></button>
           <figure onClick={(e) => e.stopPropagation()}>
-            <ArtTile src={current.src} label={current.title} seed={current.id} ratio={current.ratio} />
+            <Media key={current.id} item={current} big />
             <figcaption>
               <strong>{current.title}</strong>
-              <span>{current.style} by {artistName(current.artist)}</span>
+              <span>{caption(current)}</span>
             </figcaption>
           </figure>
           <button className="lb-btn lb-next" onClick={(e) => { e.stopPropagation(); step(1); }} aria-label="Next piece"><FontAwesomeIcon icon={faChevronRight} /></button>

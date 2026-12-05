@@ -13,6 +13,7 @@ import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Booking from "./pages/Booking";
 import PageNotFound from "./pages/PageNotFound";
+import CancelBooking from "./pages/CancelBooking"
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -51,6 +52,7 @@ function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="*" element={<PageNotFound />} />
+        <Route path="/cancel" element={<CancelBooking />} />
       </Routes>
       <Footer />
     </BrowserRouter>

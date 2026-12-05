@@ -36,3 +36,12 @@
   .upload-preview { flex-direction: column; }
   .upload-preview img { width: 100%; max-height: 280px; }
 }
+
+/* cancel page */
+.manage { max-width: 640px; display: grid; gap: 1.25rem; padding-bottom: 4rem; }
+.find-form { gap: 1rem; }
+.meta.stack { display: grid; gap: 0.75rem; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--secondary-color); }
+.btn-danger:hover { background: #d9625b; border-color: #d9625b; color: var(--secondary-color); }
+.confirm-box { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--danger); background: rgba(239, 125, 118, 0.08); line-height: 1.5; }
+.confirm-box p { color: #e7e5e4; }

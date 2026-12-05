@@ -4,7 +4,7 @@ import { faLocationDot, faClock } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp, faInstagram, faTiktok } from "@fortawesome/free-brands-svg-icons";
 import { SHOP, waLink } from "../data/siteData";
 
-const LINKS = [["Artists", "/artists"], ["Gallery", "/gallery"], ["Services", "/services"], ["Aftercare", "/aftercare"], ["About", "/about"], ["Contact", "/contact"]];
+const LINKS = [["Artists", "/artists"], ["Gallery", "/gallery"], ["Services", "/services"], ["Aftercare", "/aftercare"], ["About", "/about"], ["Contact", "/contact"], ["Cancel booking", "/cancel"]];
 
 function Footer() {
   return (

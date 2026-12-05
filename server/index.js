@@ -1,4 +1,5 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
@@ -6,8 +7,9 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const multer = require("multer");
 const { SERVICES, ARTISTS, SLOT_TIMES, SIZES, CLOSE_HOUR, startOf, closingOf } = require("./config");
-const { takenSlots, isFree, createEvent } = require("./calendar");
-const { sendEmails } = require("./mailer");
+const { takenSlots, isFree, createEvent, getEvent, deleteEvent, findByRef } = require("./calendar");
+const { makeToken, readToken } = require("./token");
+const { sendEmails, sendCancellationEmails } = require("./mailer");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -71,8 +73,12 @@ app.get("/api/availability", async (req, res) => {
 });
 
 app.post("/api/bookings", handleUpload, async (req, res) => {
+  if (!process.env.CANCEL_SECRET) {
+    console.error("CANCEL_SECRET is missing in .env, so bookings are disabled.");
+    return res.status(500).json({ error: "Booking is not set up yet. Please message us on WhatsApp." });
+  }
   const b = req.body || {};
-  if (b.website) return res.status(201).json({ ok: true }); // honeypot: bots fill this in
+  if (b.fax) return res.status(400).json({ error: "Your browser filled a hidden field. Refresh the page and try again." }); // honeypot
 
   const problem = validate(b);
   if (problem) return res.status(400).json(problem);
@@ -112,8 +118,13 @@ app.post("/api/bookings", handleUpload, async (req, res) => {
       booking.agreedPrice && `Agreed price: KES ${booking.agreedPrice}`,
     ].filter(Boolean).join("\n");
 
-    const event = await createEvent({ summary: booking.summary, description: booking.description, location: booking.location, start, end });
+    const event = await createEvent({
+      summary: booking.summary, description: booking.description, location: booking.location, start, end,
+      privateProps: { ref: id, clientName: booking.name, clientEmail: booking.email.toLowerCase(), service: booking.serviceName, artist: booking.artistName },
+    });
     booking.eventLink = event.htmlLink;
+    booking.cancelToken = makeToken(event.id);
+    booking.cancelUrl = `${SITE()}/cancel?t=${booking.cancelToken}`;
 
     let emails = { client: false, admin: false, gcal: undefined };
     try {
@@ -127,10 +138,78 @@ app.post("/api/bookings", handleUpload, async (req, res) => {
       when: { start: start.toISOString(), end: end.toISOString() },
       emails: { client: emails.client, admin: emails.admin },
       calendarUrl: emails.gcal,
+      cancelToken: booking.cancelToken,
     });
   } catch (err) {
-    console.error("Booking error:", err.message);
+    console.error("Booking error:", err.message, err.errors || "");
     res.status(502).json({ error: "We could not reserve that time right now. Please try again or message us on WhatsApp." });
+  }
+});
+
+// ---------- cancel a booking ----------
+const SITE = () => (process.env.SITE_URL || (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0]).trim().replace(/\/$/, "");
+const CANCEL_HOURS = () => Number(process.env.CANCEL_HOURS_BEFORE || 24);
+const GENERIC_NOT_FOUND = "We could not find a booking with those details.";
+
+async function loadByToken(t) {
+  const id = readToken(t);
+  if (!id) return { status: 400, error: "This cancel link is not valid." };
+  const ev = await getEvent(id);
+  if (!ev || ev.status === "cancelled") return { status: 404, error: "This booking was already cancelled or can't be found." };
+  return { id, ev, priv: ev.extendedProperties?.private || {}, start: new Date(ev.start.dateTime), end: new Date(ev.end.dateTime) };
+}
+
+app.get("/api/bookings/lookup", async (req, res) => {
+  try {
+    const r = await loadByToken(String(req.query.t || ""));
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    const hoursLeft = (r.start.getTime() - Date.now()) / 3600000;
+    res.json({
+      ref: r.priv.ref, name: r.priv.clientName, service: r.priv.service, artist: r.priv.artist,
+      start: r.start.toISOString(), end: r.end.toISOString(),
+      past: hoursLeft <= 0, canCancel: hoursLeft >= CANCEL_HOURS(), cancelHours: CANCEL_HOURS(),
+    });
+  } catch (err) {
+    console.error("Lookup error:", err.message);
+    res.status(502).json({ error: "We could not load your booking right now. Please try again." });
+  }
+});
+
+app.post("/api/bookings/cancel", async (req, res) => {
+  try {
+    const r = await loadByToken(String(req.body?.t || ""));
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    const hoursLeft = (r.start.getTime() - Date.now()) / 3600000;
+    if (hoursLeft <= 0) return res.status(400).json({ error: "This appointment has already passed." });
+    if (hoursLeft < CANCEL_HOURS()) {
+      return res.status(403).json({ tooLate: true, error: `Bookings can only be cancelled online at least ${CANCEL_HOURS()} hours before. Please message us on WhatsApp.` });
+    }
+    await deleteEvent(r.id);
+    sendCancellationEmails({
+      ref: r.priv.ref, name: r.priv.clientName || "there", email: r.priv.clientEmail,
+      serviceName: r.priv.service, artistName: r.priv.artist, start: r.start, end: r.end,
+      reason: String(req.body?.reason || "").trim().slice(0, 500), siteUrl: SITE(),
+    }).catch((e) => console.error("Cancellation email error:", e.message));
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Cancel error:", err.message);
+    res.status(502).json({ error: "We could not cancel right now. Please try again or message us on WhatsApp." });
+  }
+});
+
+// Lost your email? Reference code + email address gets you back to your booking
+const findLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
+app.post("/api/bookings/find", findLimiter, async (req, res) => {
+  try {
+    const ref = String(req.body?.ref || "").trim().toUpperCase();
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!/^[A-F0-9]{6}$/.test(ref) || !EMAIL.test(email)) return res.status(404).json({ error: GENERIC_NOT_FOUND });
+    const ev = await findByRef(ref);
+    if (!ev || (ev.extendedProperties?.private?.clientEmail || "") !== email) return res.status(404).json({ error: GENERIC_NOT_FOUND });
+    res.json({ token: makeToken(ev.id) });
+  } catch (err) {
+    console.error("Find error:", err.message);
+    res.status(502).json({ error: "We could not look that up right now. Please try again." });
   }
 });
 
@@ -140,4 +219,6 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = process.env.PORT || 5000;
+const missing = ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "SMTP_USER", "SMTP_PASS", "CANCEL_SECRET"].filter((k) => !process.env[k]);
+if (missing.length) console.warn("WARNING: missing in .env:", missing.join(", "));
 app.listen(port, () => console.log(`Booking server running on port ${port}`));

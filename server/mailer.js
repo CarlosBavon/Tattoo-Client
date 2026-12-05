@@ -8,7 +8,7 @@ function getTransporter() {
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 465),
     secure: process.env.SMTP_SECURE !== "false",
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    auth: { user: process.env.SMTP_USER, pass: String(process.env.SMTP_PASS || "").replace(/\s/g, "") },
   });
   return transporter;
 }
@@ -17,18 +17,20 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const icsEsc = (s) => String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const icsDate = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
 
-function buildIcs({ id, summary, description, location, start, end }) {
+function buildIcs({ id, summary, description, location, start, end, cancel }) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Saxon Tattoo//Booking//EN",
     "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+    cancel ? "METHOD:CANCEL" : "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:${id}@saxon-tattoo`,
     `DTSTAMP:${icsDate(new Date())}`,
     `DTSTART:${icsDate(start)}`,
     `DTEND:${icsDate(end)}`,
+    `SEQUENCE:${cancel ? 1 : 0}`,
+    cancel ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
     `SUMMARY:${icsEsc(summary)}`,
     `DESCRIPTION:${icsEsc(description)}`,
     `LOCATION:${icsEsc(location)}`,
@@ -83,6 +85,7 @@ async function sendEmails(b) {
     <table style="border-collapse:collapse;font-size:15px">${details}</table>
     <p style="margin:20px 0"><a href="${esc(gcal)}" style="background:#c28749;color:#000;padding:12px 18px;text-decoration:none;font-weight:bold">Add to Google Calendar</a></p>
     <p style="font-size:14px;color:#555">The attached invite works with Apple, Outlook and other calendars too. Tattoos start from KES 1,000, and your final price is the one agreed with the manager. Need to change something? Reply to this email or message us on WhatsApp.</p>
+    <p style="font-size:14px"><a href="${esc(b.cancelUrl)}" style="color:#865c2f">Cancel this booking</a> <span style="color:#555">(free up to ${esc(String(process.env.CANCEL_HOURS_BEFORE || 24))} hours before your appointment)</span></p>
     <p style="font-size:14px;color:#555">Please bring a valid ID, eat beforehand and arrive on time.<br>${esc(b.location)}</p>`);
 
   const adminHtml = shell("New tattoo booking", `
@@ -112,4 +115,29 @@ async function sendEmails(b) {
   return { client: results[0].status === "fulfilled", admin: results[1].status === "fulfilled", gcal };
 }
 
-module.exports = { sendEmails };
+async function sendCancellationEmails(b) {
+  const when = fmtWhen(b.start, b.end);
+  const from = `"${process.env.STUDIO_NAME || "Saxon Tattoo"}" <${process.env.SMTP_USER}>`;
+  const tx = getTransporter();
+  const rows = [row("Reference", b.ref), row("Service", b.serviceName), row("Artist", b.artistName), row("Was booked for", when)].join("");
+
+  const clientHtml = shell("Your appointment was cancelled", `
+    <p>Hi ${esc(b.name)}, your booking has been cancelled and the time is free again.</p>
+    <table style="border-collapse:collapse;font-size:15px">${rows}</table>
+    <p style="margin:20px 0"><a href="${esc(b.siteUrl)}/booking" style="background:#c28749;color:#000;padding:12px 18px;text-decoration:none;font-weight:bold">Book a new time</a></p>
+    <p style="font-size:14px;color:#555">We hope to see you soon. Reply to this email if you need anything.</p>`);
+
+  const adminHtml = shell("Booking cancelled", `
+    <table style="border-collapse:collapse;font-size:15px">${rows}${row("Client", b.name)}${row("Email", b.email)}${b.reason ? row("Reason", b.reason) : ""}</table>
+    <p style="font-size:14px;color:#555">The calendar event has been removed.</p>`);
+
+  const ics = buildIcs({ id: b.ref, summary: `Tattoo: ${b.serviceName}`, description: "Cancelled", location: process.env.STUDIO_LOCATION || "Saxon Tattoo", start: b.start, end: b.end, cancel: true });
+
+  const results = await Promise.allSettled([
+    tx.sendMail({ from, to: b.email, replyTo: process.env.ADMIN_EMAIL, subject: "Your appointment was cancelled", html: clientHtml, icalEvent: { filename: "cancelled.ics", method: "CANCEL", content: ics } }),
+    tx.sendMail({ from, to: process.env.ADMIN_EMAIL, replyTo: b.email, subject: `Booking cancelled: ${b.name} (${b.ref})`, html: adminHtml }),
+  ]);
+  results.forEach((r, i) => { if (r.status === "rejected") console.error(`Cancellation email to ${i === 0 ? "client" : "admin"} failed:`, r.reason?.message); });
+}
+
+module.exports = { sendEmails, sendCancellationEmails };

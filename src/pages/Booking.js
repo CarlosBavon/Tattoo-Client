@@ -26,7 +26,7 @@ const prettyDate = (iso) => parseDate(iso).toLocaleDateString("en-KE", { weekday
 
 const INITIAL = {
   service: "", artist: "", date: "", time: "", size: "", placement: "", idea: "",
-  agreedPrice: "", priceAck: false, name: "", phone: "", email: "", adult: false, website: "",
+  agreedPrice: "", priceAck: false, name: "", phone: "", email: "", adult: false, fax: "",
 };
 
 function validate(step, f) {
@@ -198,6 +198,7 @@ function Booking() {
               {done.calendarUrl && <a className="btn" href={done.calendarUrl} target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faCalendarPlus} /> Add to calendar</a>}
               <a className="btn btn-outline" href={waLink(`Hi, my booking reference is ${done.id}.`)} target="_blank" rel="noopener noreferrer"><FontAwesomeIcon icon={faWhatsapp} /> Message us</a>
               <button className="btn btn-outline" onClick={reset}>Book another</button>
+              {done.cancelToken && <Link className="btn btn-outline" to={`/cancel?t=${encodeURIComponent(done.cancelToken)}`}>Cancel booking</Link>}
             </div>
           </section>
         </div>
@@ -231,7 +232,7 @@ function Booking() {
 
         <div className="booking-layout">
           <form className="form" onSubmit={submit} noValidate>
-            <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={f.website} onChange={(e) => set("website", e.target.value)} />
+            <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" name="fax" value={f.fax} onChange={(e) => set("fax", e.target.value)} />
 
             {step === 0 && (
               <fieldset>

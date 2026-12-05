@@ -9,11 +9,11 @@ function getCalendar() {
   if (process.env.GOOGLE_SERVICE_ACCOUNT_BASE64) {
     creds = JSON.parse(Buffer.from(process.env.GOOGLE_SERVICE_ACCOUNT_BASE64, "base64").toString("utf8"));
   } else {
-    creds = require(path.resolve(process.env.GOOGLE_SERVICE_ACCOUNT_FILE || "./service-account.json"));
+    creds = require(path.resolve(__dirname, process.env.GOOGLE_SERVICE_ACCOUNT_FILE || "./service-account.json"));
   }
   const auth = new google.auth.JWT({
     email: creds.client_email,
-    key: creds.private_key,
+    key: String(creds.private_key).replace(/\\n/g, "\n"),
     scopes: ["https://www.googleapis.com/auth/calendar"],
   });
   client = google.calendar({ version: "v3", auth });
@@ -47,13 +47,14 @@ async function isFree(start, end) {
   return !busy.some((b) => overlaps(start, end, b.start, b.end));
 }
 
-async function createEvent({ summary, description, location, start, end }) {
+async function createEvent({ summary, description, location, start, end, privateProps }) {
   const res = await getCalendar().events.insert({
     calendarId: calendarId(),
     requestBody: {
       summary,
       description,
       location,
+      extendedProperties: { private: privateProps || {} },
       start: { dateTime: start.toISOString(), timeZone: TZ },
       end: { dateTime: end.toISOString(), timeZone: TZ },
       reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 60 }] },
@@ -62,4 +63,34 @@ async function createEvent({ summary, description, location, start, end }) {
   return res.data;
 }
 
-module.exports = { takenSlots, isFree, createEvent };
+async function getEvent(id) {
+  try {
+    const r = await getCalendar().events.get({ calendarId: calendarId(), eventId: id });
+    return r.data;
+  } catch (e) {
+    if (e.code === 404 || e.code === 410) return null;
+    throw e;
+  }
+}
+
+async function deleteEvent(id) {
+  try {
+    await getCalendar().events.delete({ calendarId: calendarId(), eventId: id });
+  } catch (e) {
+    if (e.code === 404 || e.code === 410) return;
+    throw e;
+  }
+}
+
+async function findByRef(ref) {
+  const r = await getCalendar().events.list({
+    calendarId: calendarId(),
+    privateExtendedProperty: `ref=${ref}`,
+    timeMin: new Date(Date.now() - 86400000).toISOString(),
+    maxResults: 5,
+    singleEvents: true,
+  });
+  return (r.data.items || []).find((e) => e.status !== "cancelled") || null;
+}
+
+module.exports = { takenSlots, isFree, createEvent, getEvent, deleteEvent, findByRef };

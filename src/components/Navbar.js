@@ -3,6 +3,8 @@ import logo from "../assets/images/logo.png";
 import { Link, NavLink } from "react-router-dom";
 import "../styles/Navbar.css";
 import Social from "./Social";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "../context/AuthContext";
 
 const LINKS = [
@@ -53,7 +55,7 @@ function Navbar() {
                     aria-label={menuOpen ? "Close menu" : "Open menu"}
                     aria-expanded={menuOpen}
                 >
-                    <i className={menuOpen ? "fa-solid fa-xmark" : "fa-solid fa-bars"}></i>
+                    <FontAwesomeIcon icon={menuOpen ? faXmark : faBars} />
                 </button>
             </nav>
 

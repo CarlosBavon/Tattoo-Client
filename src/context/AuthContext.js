@@ -91,10 +91,11 @@ export function AuthProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const call = useCallback(async (path, { method = "GET", json, as = "json" } = {}) => {
+  const call = useCallback(async (path, { method = "GET", json, form, as = "json" } = {}) => {
     const headers = { Authorization: `Bearer ${session?.token}` };
     let body;
     if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
+    else if (form !== undefined) body = form; // browser sets the multipart header itself
     let res;
     try { res = await fetch(`${API}${path}`, { method, headers, body }); } catch { throw new Error("Could not reach the server."); }
     if (res.status === 401) expire();

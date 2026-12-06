@@ -70,3 +70,10 @@
   .admin-upload .upload-preview video { width: 100%; }
   .booking-head { flex-direction: column; }
 }
+
+/* artists manager */
+.artist-admin-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.artist-admin-grid .admin-thumb { aspect-ratio: 4 / 5; display: grid; place-items: center; background: linear-gradient(145deg, #3a2a1a, #0d0b0b 85%); }
+.avatar-fallback { font-family: var(--font-display); font-size: 4rem; color: var(--primary-color); }
+.replace-btn { cursor: pointer; }
+.hint { font-size: 0.8rem; text-align: right; }

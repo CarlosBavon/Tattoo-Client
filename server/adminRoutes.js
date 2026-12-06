@@ -5,13 +5,14 @@ const path = require("path");
 const express = require("express");
 const multer = require("multer");
 const rateLimit = require("express-rate-limit");
-const { ARTISTS, STYLES } = require("./config");
+const { STYLES } = require("./config");
 const { isAllowed, verifyGoogle, makeSession, requireAdmin } = require("./adminAuth");
 const { findByRef, deleteEvent, listBookingEvents, patchPrivate } = require("./calendar");
 const { sendCancellationEmails } = require("./mailer");
 const { sniffMedia } = require("./media");
 const gallery = require("./gallery");
-const { GALLERY_DIR, REFS_DIR, TMP_DIR } = require("./storage");
+const artists = require("./artists");
+const { GALLERY_DIR, REFS_DIR, ARTISTS_DIR, TMP_DIR } = require("./storage");
 
 const router = express.Router();
 const SITE = () => (process.env.SITE_URL || (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0]).trim().replace(/\/$/, "");
@@ -168,7 +169,7 @@ router.post(
       const style = String(req.body.style || "");
       const artist = String(req.body.artist || "");
       if (style && !STYLES.includes(style)) { await discard(); return res.status(400).json({ error: "Invalid style." }); }
-      if (artist && (!ARTISTS[artist] || artist === "any")) { await discard(); return res.status(400).json({ error: "Invalid artist." }); }
+      if (artist && !(await artists.get(artist))) { await discard(); return res.status(400).json({ error: "Invalid artist." }); }
 
       const id = crypto.randomBytes(6).toString("hex");
       const stored = `${id}.${kind.ext}`;
@@ -193,6 +194,112 @@ router.delete("/admin/gallery/:id", requireAdmin, async (req, res) => {
   } catch (err) {
     console.error("Gallery delete error:", err.message);
     res.status(500).json({ error: "Could not delete the item." });
+  }
+});
+
+// ---------- artists ----------
+const publicArtist = (a) => ({ id: a.id, name: a.name, role: a.role, bio: a.bio, styles: a.styles, photoUrl: a.photo ? `/media/artists/${a.photo}` : null });
+
+router.get("/artists", async (_req, res) => {
+  try {
+    res.set("Cache-Control", "no-cache");
+    res.json({ artists: (await artists.list()).map(publicArtist) });
+  } catch (err) {
+    console.error("Artists list error:", err.message);
+    res.status(500).json({ error: "Could not load the artists." });
+  }
+});
+
+const artistUpload = multer({
+  storage: multer.diskStorage({ destination: TMP_DIR, filename: (_r, _f, cb) => cb(null, crypto.randomBytes(12).toString("hex")) }),
+  limits: { fileSize: MAX_IMAGE / 2, files: 1 },
+});
+const takeArtistPhoto = (req, res, next) =>
+  artistUpload.single("photo")(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "Photo is too large. Maximum size is 5MB." : "Upload failed." });
+    next();
+  });
+
+function parseArtist(b) {
+  const name = String(b.name || "").trim();
+  const role = String(b.role || "").trim();
+  const bio = String(b.bio || "").trim();
+  const styles = String(b.styles || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (name.length < 2 || name.length > 40) return { error: "Name must be 2 to 40 characters." };
+  if (role.length > 60) return { error: "Role can be up to 60 characters." };
+  if (bio.length > 600) return { error: "Bio can be up to 600 characters." };
+  if (styles.length > 8 || styles.some((s) => s.length > 30)) return { error: "Use up to 8 styles, each up to 30 characters." };
+  return { value: { name, role, bio, styles } };
+}
+
+// Checks the real file type, then stores it under a fresh random name (so a replaced photo is never cached)
+async function storeArtistPhoto(file) {
+  const fh = await fsp.open(file.path, "r");
+  const head = Buffer.alloc(16);
+  await fh.read(head, 0, 16, 0);
+  await fh.close();
+  const kind = sniffMedia(head);
+  if (!kind || kind.kind !== "image") return { error: "Photo must be a JPG, PNG or WebP image." };
+  const name = `${crypto.randomBytes(8).toString("hex")}.${kind.ext}`;
+  await fsp.rename(file.path, path.join(ARTISTS_DIR, name));
+  return { name };
+}
+const dropUpload = (file) => (file ? fsp.unlink(file.path).catch(() => {}) : Promise.resolve());
+const dropArtistPhoto = (name) => (name ? fsp.unlink(path.join(ARTISTS_DIR, name)).catch(() => {}) : Promise.resolve());
+
+router.post("/admin/artists", requireAdmin, takeArtistPhoto, async (req, res) => {
+  try {
+    const parsed = parseArtist(req.body || {});
+    if (parsed.error) { await dropUpload(req.file); return res.status(400).json({ error: parsed.error }); }
+    let photo = "";
+    if (req.file) {
+      const stored = await storeArtistPhoto(req.file);
+      if (stored.error) { await dropUpload(req.file); return res.status(400).json({ error: stored.error }); }
+      photo = stored.name;
+    }
+    const item = await artists.add({ ...parsed.value, photo });
+    res.status(201).json({ artist: publicArtist(item) });
+  } catch (err) {
+    console.error("Artist add error:", err.message);
+    await dropUpload(req.file);
+    res.status(500).json({ error: "Could not save the artist." });
+  }
+});
+
+router.patch("/admin/artists/:id", requireAdmin, takeArtistPhoto, async (req, res) => {
+  try {
+    if (!/^[a-z0-9-]{1,40}$/.test(req.params.id) || !(await artists.get(req.params.id))) { await dropUpload(req.file); return res.status(404).json({ error: "Artist not found." }); }
+    const parsed = parseArtist(req.body || {});
+    if (parsed.error) { await dropUpload(req.file); return res.status(400).json({ error: parsed.error }); }
+    const patch = { ...parsed.value };
+    if (req.file) {
+      const stored = await storeArtistPhoto(req.file);
+      if (stored.error) { await dropUpload(req.file); return res.status(400).json({ error: stored.error }); }
+      patch.photo = stored.name;
+    } else if (req.body.removePhoto === "true") {
+      patch.photo = "";
+    }
+    const done = await artists.update(req.params.id, patch);
+    if (!done) return res.status(404).json({ error: "Artist not found." });
+    if (patch.photo !== undefined && patch.photo !== done.oldPhoto) await dropArtistPhoto(done.oldPhoto);
+    res.json({ artist: publicArtist(done.item) });
+  } catch (err) {
+    console.error("Artist update error:", err.message);
+    await dropUpload(req.file);
+    res.status(500).json({ error: "Could not update the artist." });
+  }
+});
+
+router.delete("/admin/artists/:id", requireAdmin, async (req, res) => {
+  try {
+    if (!/^[a-z0-9-]{1,40}$/.test(req.params.id)) return res.status(400).json({ error: "Invalid id." });
+    const item = await artists.remove(req.params.id);
+    if (!item) return res.status(404).json({ error: "Artist not found." });
+    await dropArtistPhoto(item.photo);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Artist delete error:", err.message);
+    res.status(500).json({ error: "Could not delete the artist." });
   }
 });
 

@@ -19,7 +19,7 @@
 }
 
 .hero-content {
-  padding-top: clamp(5rem, 30vh, 12rem);
+  padding-top: clamp(4rem, 18vh, 10rem);
   padding-right: clamp(1rem, 5vw, 2rem);
   text-align: left;
   color: var(--text-color);
@@ -34,10 +34,10 @@
 }
 
 .hero-title {
-  margin-bottom: clamp(-1rem, -1.5vw, -2rem);
-  font-size: clamp(3rem, 11vw, 9rem);
-  letter-spacing: 0.1em;
-  line-height: 0.95;
+  margin-bottom: 0;
+  font-size: clamp(2.8rem, 11vw, 9rem);
+  letter-spacing: 0.08em;
+  line-height: 1;
 }
 
 .hero-subtitle {
@@ -193,5 +193,29 @@
   }
   .hero-content {
     padding-top: 3rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero-content {
+    padding-top: 25vh;
+    margin-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .hero-caption {
+    margin-bottom: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .hero-title {
+    font-size: clamp(3rem, 14vw, 5rem);
+    line-height: 1;
+    margin-bottom: 0.3rem;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(1.5rem, 7vw, 2.5rem);
+    line-height: 1.1;
   }
 }

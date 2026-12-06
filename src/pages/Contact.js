@@ -4,6 +4,7 @@ import { faLocationDot, faClock } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp, faInstagram, faTiktok } from "@fortawesome/free-brands-svg-icons";
 import { SHOP, waLink } from "../data/siteData";
 import { PageHeader } from "../components/Ui";
+import Seo from "../components/Seo";
 
 const TOPICS = ["Booking question", "Pricing", "Cover-up", "Aftercare help", "Something else"];
 const PHONE = /^(?:\+?254|0)?[17]\d{8}$/;
@@ -30,6 +31,7 @@ function Contact() {
 
   return (
     <main className="page">
+      <Seo title="Contact & Location" description="Find Saxon Tattoo in Utawala, Shooters, Nairobi. Open Monday to Saturday, 10 AM to 8 PM. Message us on WhatsApp, Instagram or TikTok." path="/contact" />
       <div className="container">
         <PageHeader caption="GET IN TOUCH" title="CONTACT" text="The quickest way to reach us is WhatsApp. Fill in the form and we will open a chat with your message ready to send." />
         <section className="section two-col contact-grid">

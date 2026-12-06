@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { HelmetProvider } from "react-helmet-async";
 import "./styles/global.css";
 import "./styles/Pages.css";
 import { AuthProvider } from "./context/AuthContext";
@@ -41,6 +42,7 @@ function useHeaderHeight() {
 function App() {
   useHeaderHeight();
   return (
+    <HelmetProvider>
     <BrowserRouter>
       <AuthProvider>
         <ScrollToTop />
@@ -61,6 +63,7 @@ function App() {
         <Footer />
       </AuthProvider>
     </BrowserRouter>
+    </HelmetProvider>
   );
 }
 

@@ -5,7 +5,9 @@ import { useAuth } from "../context/AuthContext";
 import GoogleButton from "../components/admin/GoogleButton";
 import AdminBookings from "../components/admin/AdminBookings";
 import AdminGallery from "../components/admin/AdminGallery";
+import AdminArtists from "../components/admin/AdminArtists";
 import PageNotFound from "./PageNotFound";
+import Seo from "../components/Seo";
 import "../styles/Admin.css";
 
 function Admin() {
@@ -14,7 +16,7 @@ function Admin() {
   const [tab, setTab] = useState("bookings");
 
   if (!ready) {
-    return <main className="page"><div className="container"><p className="muted section" role="status">Checking your sign-in…</p></div></main>;
+    return <main className="page"><Seo title="Admin" noindex /><div className="container"><p className="muted section" role="status">Checking your sign-in…</p></div></main>;
   }
 
   if (!isAdmin) {
@@ -22,6 +24,7 @@ function Admin() {
     if (!params.has("signin")) return <PageNotFound />;
     return (
       <main className="page">
+        <Seo title="Staff sign-in" noindex />
         <div className="container">
           <PageHeader caption="STAFF ONLY" title="SIGN IN" text="Use the Google account that has admin access. You only need to do this once on each device. After that this browser is recognised automatically." />
           <section className="section admin-login">
@@ -36,6 +39,7 @@ function Admin() {
 
   return (
     <main className="page">
+      <Seo title="Admin" noindex />
       <div className="container">
         <PageHeader caption="STAFF ONLY" title="ADMIN" />
         <div className="admin-bar">
@@ -47,12 +51,12 @@ function Admin() {
         </div>
 
         <div className="admin-tabs" role="tablist" aria-label="Admin sections">
-          {[["bookings", "Bookings"], ["gallery", "Gallery"]].map(([k, l]) => (
+          {[["bookings", "Bookings"], ["gallery", "Gallery"], ["artists", "Artists"]].map(([k, l]) => (
             <button key={k} role="tab" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`} className={`admin-tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
         <section id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="section">
-          {tab === "bookings" ? <AdminBookings /> : <AdminGallery />}
+          {tab === "bookings" ? <AdminBookings /> : tab === "gallery" ? <AdminGallery /> : <AdminArtists />}
         </section>
       </div>
     </main>

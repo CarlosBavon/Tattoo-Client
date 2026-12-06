@@ -2,13 +2,14 @@ const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const crypto = require("crypto");
 const fs = require("fs");
-const { REFS_DIR, GALLERY_DIR } = require("./storage");
+const { REFS_DIR, GALLERY_DIR, ARTISTS_DIR } = require("./storage");
+const artistStore = require("./artists");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const multer = require("multer");
-const { SERVICES, ARTISTS, SLOT_TIMES, SIZES, CLOSE_HOUR, startOf, closingOf } = require("./config");
+const { SERVICES, SLOT_TIMES, SIZES, CLOSE_HOUR, startOf, closingOf } = require("./config");
 const { takenSlots, isFree, createEvent, getEvent, deleteEvent, findByRef } = require("./calendar");
 const { makeToken, readToken } = require("./token");
 const { sendEmails, sendCancellationEmails } = require("./mailer");
@@ -41,10 +42,10 @@ const PHONE = /^(?:\+?254|0)?[17]\d{8}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function validate(b) {
+function validate(b, artistNames) {
   const fail = (field, error) => ({ field, error });
   if (!SERVICES[b.service]) return fail("service", "Choose a valid service.");
-  if (!ARTISTS[b.artist]) return fail("artist", "Choose a valid artist.");
+  if (b.artist !== "any" && !artistNames[b.artist]) return fail("artist", "Choose a valid artist.");
   if (!DATE.test(b.date || "") || Number.isNaN(startOf(b.date, "12:00").getTime())) return fail("date", "Choose a valid date.");
   if (!SLOT_TIMES.includes(b.time)) return fail("time", "Choose a valid start time.");
   const start = startOf(b.date, b.time);
@@ -83,7 +84,8 @@ app.post("/api/bookings", bookingLimiter, handleUpload, async (req, res) => {
   const b = req.body || {};
   if (b.fax) return res.status(400).json({ error: "Your browser filled a hidden field. Refresh the page and try again." }); // honeypot
 
-  const problem = validate(b);
+  const artistNames = await artistStore.nameMap();
+  const problem = validate(b, artistNames);
   if (problem) return res.status(400).json(problem);
 
   let image = null;
@@ -108,7 +110,7 @@ app.post("/api/bookings", bookingLimiter, handleUpload, async (req, res) => {
     const id = crypto.randomBytes(3).toString("hex").toUpperCase();
     const booking = {
       id, start, end, image,
-      serviceName: service.name, artistName: ARTISTS[b.artist],
+      serviceName: service.name, artistName: b.artist === "any" ? "Any available artist" : artistNames[b.artist],
       name: b.name.trim(), phone: b.phone.trim(), email: b.email.trim(),
       size: b.size, placement: (b.placement || "").trim(), idea: b.idea.trim(),
       agreedPrice: b.agreedPrice || "",
@@ -158,6 +160,8 @@ app.post("/api/bookings", bookingLimiter, handleUpload, async (req, res) => {
 });
 
 // ---------- gallery files + admin API ----------
+const staticOpts = { maxAge: "7d", index: false, setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") };
+app.use("/media/artists", express.static(ARTISTS_DIR, staticOpts));
 app.use("/media", express.static(GALLERY_DIR, { maxAge: "7d", index: false, setHeaders: (r) => r.set("X-Content-Type-Options", "nosniff") }));
 app.use("/api", require("./adminRoutes"));
 

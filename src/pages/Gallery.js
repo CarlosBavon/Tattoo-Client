@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark, faChevronLeft, faChevronRight, faPlay } from "@fortawesome/free-solid-svg-icons";
-import { ARTISTS, GALLERY, STYLES } from "../data/siteData";
+import { GALLERY, STYLES } from "../data/siteData";
+import { useArtists } from "../hooks/useArtists";
 import { PageHeader, ArtTile, CtaBand } from "../components/Ui";
+import Seo from "../components/Seo";
 import "../styles/Admin.css";
 
 const API = process.env.REACT_APP_API_URL || "";
@@ -21,6 +23,7 @@ function Media({ item, big = false }) {
 
 function Gallery() {
   const [params] = useSearchParams();
+  const { artists } = useArtists();
   const [uploaded, setUploaded] = useState(null); // null = still loading
   const [style, setStyle] = useState("All");
   const [artist, setArtist] = useState(params.get("artist") || "all");
@@ -42,7 +45,7 @@ function Gallery() {
     () => all.filter((p) => (style === "All" || p.style === style) && (artist === "all" || p.artist === artist)),
     [all, style, artist]
   );
-  const artistName = (id) => ARTISTS.find((a) => a.id === id)?.name ?? "";
+  const artistName = (id) => artists.find((a) => a.id === id)?.name ?? "";
   const current = open !== null ? list[open] : null;
   const caption = (p) => [p.style, artistName(p.artist)].filter(Boolean).join(" · ") || "Saxon Tattoo";
 
@@ -68,6 +71,7 @@ function Gallery() {
 
   return (
     <main className="page">
+      <Seo title="Tattoo Gallery" description="Browse tattoos by our Nairobi artists: fine line, realism, blackwork, traditional, lettering and cover-ups. Photos and videos of fresh and healed work." path="/gallery" />
       <div className="container">
         <PageHeader caption="OUR WORK" title="GALLERY" text="Healed and fresh work from the studio. Tap a piece to view it larger." />
 
@@ -81,7 +85,7 @@ function Gallery() {
             <span className="sr-only">Filter by artist</span>
             <select value={artist} onChange={(e) => { setArtist(e.target.value); setOpen(null); }}>
               <option value="all">All artists</option>
-              {ARTISTS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {artists.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
         </div>

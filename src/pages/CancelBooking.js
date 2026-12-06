@@ -5,6 +5,7 @@ import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { waLink } from "../data/siteData";
 import { PageHeader } from "../components/Ui";
 import "../styles/Booking.css";
+import Seo from "../components/Seo";
 
 const API = process.env.REACT_APP_API_URL || "";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -88,6 +89,7 @@ function CancelBooking() {
   if (done) {
     return (
       <main className="page">
+      <Seo title="Manage Booking" noindex path="/cancel" />
         <div className="container">
           <PageHeader caption="ALL DONE" title="CANCELLED" />
           <section className="section success" role="status">
@@ -104,6 +106,7 @@ function CancelBooking() {
 
   return (
     <main className="page">
+      <Seo title="Manage Booking" noindex path="/cancel" />
       <div className="container">
         <PageHeader caption="MANAGE BOOKING" title="CANCEL BOOKING" text="Plans changed? You can cancel your appointment here. This frees up the time and we'll email you a confirmation." />
 

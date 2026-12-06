@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import { PROCESS, SERVICES, SERVICE_FAQ } from "../data/siteData";
 import { PageHeader, Accordion, CtaBand } from "../components/Ui";
+import Seo from "../components/Seo";
 
 function Services() {
   return (
     <main className="page">
+      <Seo title="Tattoo Services & Pricing" description="Custom tattoos, fine line, black & grey realism, cover-ups, flash and touch-ups in Utawala, Nairobi. Tattoos start from KES 1,000. See how it works." path="/services" />
       <div className="container">
         <PageHeader caption="WHAT WE DO" title="SERVICES" text="Prices are starting points. We confirm your final quote after the consult." />
         <section className="section grid">

@@ -3,10 +3,12 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck, faXmark, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { AFTERCARE_FAQ, DONTS, DOS, HEALING } from "../data/siteData";
 import { PageHeader, Accordion } from "../components/Ui";
+import Seo from "../components/Seo";
 
 function Aftercare() {
   return (
     <main className="page">
+      <Seo title="Tattoo Aftercare" description="How to look after a new tattoo: a day-by-day healing timeline, what to do and avoid, and when to see a doctor." path="/aftercare" />
       <div className="container">
         <PageHeader caption="HEALING" title="AFTERCARE" text="How you look after your tattoo in the first month decides how it looks for years. Follow these steps and message us if you are unsure." />
 

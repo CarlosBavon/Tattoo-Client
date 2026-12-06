@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCloudArrowUp, faTrash, faXmark, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { useAuth } from "../../context/AuthContext";
-import { ARTISTS, STYLES } from "../../data/siteData";
+import { STYLES } from "../../data/siteData";
+import { useArtists } from "../../hooks/useArtists";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE = 10 * 1024 * 1024;
@@ -11,6 +12,7 @@ const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 function AdminGallery() {
   const { token, apiBase, request, signOut } = useAuth();
+  const { artists } = useArtists();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [file, setFile] = useState(null);
@@ -144,7 +146,7 @@ function AdminGallery() {
             <label htmlFor="g-artist">Artist</label>
             <select id="g-artist" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })}>
               <option value="">No artist</option>
-              {ARTISTS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {artists.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </div>
         </div>
@@ -170,7 +172,7 @@ function AdminGallery() {
               {i.type === "video" && <span className="video-badge"><FontAwesomeIcon icon={faPlay} /> Video</span>}
             </div>
             <p className="admin-tile-title">{i.title}</p>
-            <p className="muted admin-tile-meta">{[i.style, ARTISTS.find((a) => a.id === i.artist)?.name].filter(Boolean).join(" · ") || "No style or artist"}</p>
+            <p className="muted admin-tile-meta">{[i.style, artists.find((a) => a.id === i.artist)?.name].filter(Boolean).join(" · ") || "No style or artist"}</p>
             {confirmId === i.id ? (
               <div className="booking-actions">
                 <button className="btn btn-danger small" onClick={() => remove(i.id)}>Delete</button>

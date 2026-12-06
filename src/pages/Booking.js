@@ -3,9 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { faCheck, faImage, faXmark, faCalendarPlus } from "@fortawesome/free-solid-svg-icons";
-import { ARTISTS, SERVICES, SIZES, SLOTS, waLink } from "../data/siteData";
+import { SERVICES, SIZES, SLOTS, waLink } from "../data/siteData";
+import { useArtists } from "../hooks/useArtists";
 import { PageHeader } from "../components/Ui";
 import "../styles/Booking.css";
+import Seo from "../components/Seo";
 
 const API = process.env.REACT_APP_API_URL || "";
 const STEPS = ["Service", "Artist", "Date & time", "Your tattoo", "Your details"];
@@ -56,6 +58,7 @@ function validate(step, f) {
 
 function Booking() {
   const [params] = useSearchParams();
+  const { artists, loading: artistsLoading } = useArtists();
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -70,13 +73,19 @@ function Booking() {
   const [f, setF] = useState(() => ({
     ...INITIAL,
     service: SERVICES.some((s) => s.id === params.get("service")) ? params.get("service") : "",
-    artist: ARTISTS.some((a) => a.id === params.get("artist")) ? params.get("artist") : "",
+    artist: params.get("artist") || "",
   }));
 
   const set = (k, v) => {
     setF((p) => ({ ...p, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
   };
+
+  // Forget a preselected artist that no longer exists
+  useEffect(() => {
+    if (artistsLoading || !f.artist || f.artist === "any") return;
+    if (!artists.some((a) => a.id === f.artist)) setF((p) => ({ ...p, artist: "" }));
+  }, [artists, artistsLoading, f.artist]);
 
   // Preview of the uploaded picture
   useEffect(() => {
@@ -126,7 +135,7 @@ function Booking() {
   };
 
   const service = SERVICES.find((s) => s.id === f.service);
-  const artist = [ANY, ...ARTISTS].find((a) => a.id === f.artist);
+  const artist = [ANY, ...artists].find((a) => a.id === f.artist);
   const slot = SLOTS.find((s) => s.value === f.time);
   const isToday = f.date === todayISO();
   const nowHour = new Date().getHours();
@@ -184,6 +193,7 @@ function Booking() {
     const sent = done.emails?.client;
     return (
       <main className="page">
+      <Seo title="Booking Confirmed" noindex path="/booking" />
         <div className="container">
           <PageHeader caption="BOOKING CONFIRMED" title="YOU'RE BOOKED" />
           <section className="section success" role="status">
@@ -210,6 +220,7 @@ function Booking() {
 
   return (
     <main className="page">
+      <Seo title="Book a Tattoo Appointment" description="Book your tattoo online with Saxon Tattoo in Nairobi. Choose your service, artist and time, upload your reference and get an email and calendar invite. Tattoos start from KES 1,000." path="/booking" />
       <div className="container">
         <PageHeader caption="BOOK YOUR SPOT" title="BOOKING" text="Pick a time, upload your reference and we'll email you and add the appointment to the studio calendar." />
 
@@ -254,7 +265,7 @@ function Booking() {
               <fieldset>
                 <legend>Who would you like to tattoo you?</legend>
                 <div className="choices">
-                  {[...ARTISTS, ANY].map((a) => (
+                  {[...artists, ANY].map((a) => (
                     <label key={a.id} className={`choice ${f.artist === a.id ? "selected" : ""}`}>
                       <input type="radio" name="artist" checked={f.artist === a.id} onChange={() => set("artist", a.id)} />
                       <span className="choice-title">{a.name}</span>

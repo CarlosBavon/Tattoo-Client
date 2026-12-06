@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { PageHeader, ArtTile, CtaBand } from "../components/Ui";
 import { SHOP } from "../data/siteData";
+import Seo from "../components/Seo";
 
 const VALUES = [
   ["Custom first", "Every design is drawn for the person wearing it. We do not copy-paste."],
@@ -12,6 +13,7 @@ const VALUES = [
 function About() {
   return (
     <main className="page">
+      <Seo title="About Us" description="Saxon Tattoo is a private tattoo studio in Utawala, Nairobi. Custom designs, clean setups and artists who care about your story." path="/about" />
       <div className="container">
         <PageHeader caption="OUR STORY" title="ABOUT US" />
         <section className="section two-col about-story">

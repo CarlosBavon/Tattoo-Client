@@ -1,16 +1,8 @@
-const nodemailer = require("nodemailer");
 const { TZ } = require("./config");
 
-let transporter;
+// Sending goes through transport.js (Apps Script relay or SMTP)
 function getTransporter() {
-  if (transporter) return transporter;
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 465),
-    secure: process.env.SMTP_SECURE !== "false",
-    auth: { user: process.env.SMTP_USER, pass: String(process.env.SMTP_PASS || "").replace(/\s/g, "") },
-  });
-  return transporter;
+  return { sendMail: require("./transport").sendMail };
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

@@ -3,7 +3,6 @@
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const { google } = require("googleapis");
-const nodemailer = require("nodemailer");
 
 const ok = (m) => console.log("  OK   ", m);
 const bad = (m) => console.log("  FAIL ", m);
@@ -12,7 +11,8 @@ const hint = (m) => console.log("        ->", m);
 async function envCheck() {
   console.log("\n1) .env values");
   let good = true;
-  for (const k of ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "CANCEL_SECRET"]) {
+  const mailKeys = process.env.EMAIL_RELAY_URL ? ["EMAIL_RELAY_URL", "EMAIL_RELAY_TOKEN"] : ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"];
+  for (const k of ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", ...mailKeys, "CANCEL_SECRET"]) {
     if (process.env[k]) ok(`${k} is set`);
     else { bad(`${k} is missing`); good = false; }
   }
@@ -66,17 +66,28 @@ async function calendarCheck() {
 
 async function mailCheck() {
   console.log("\n3) Email");
-  const tx = nodemailer.createTransport({
-    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 465), secure: process.env.SMTP_SECURE !== "false",
-    auth: { user: process.env.SMTP_USER, pass: String(process.env.SMTP_PASS || "").replace(/\s/g, "") },
-  });
+  const transport = require("./transport");
+  if (transport.mode() === "relay") {
+    ok("using the Google Apps Script email relay (works on Render's free plan)");
+    try {
+      await transport.sendMail({ to: process.env.ADMIN_EMAIL, replyTo: process.env.ADMIN_EMAIL, subject: "Saxon booking test email", html: "<p>If you can read this, email sending works.</p>" });
+      ok(`test email sent to ${process.env.ADMIN_EMAIL} (check inbox and spam)`);
+    } catch (e) {
+      bad("could not send through the relay: " + e.message);
+      if (/unauthorized/i.test(e.message)) hint("EMAIL_RELAY_TOKEN does not match the RELAY_TOKEN script property in Apps Script.");
+      if (/Anyone|unexpected reply/i.test(e.message)) hint("In Apps Script: Deploy > Manage deployments, and make sure 'Who has access' is Anyone. Copy the URL ending in /exec.");
+      if (/fetch failed|ENOTFOUND|ETIMEDOUT/i.test(e.message)) hint("Check EMAIL_RELAY_URL and your internet connection.");
+    }
+    return;
+  }
+  const tx = transport.smtpTransport();
   try {
     await tx.verify();
     ok("logged in to the mail server");
   } catch (e) {
     bad("mail login failed: " + e.message);
     if (/Invalid login|535|Username and Password/i.test(e.message)) hint("Use a Gmail APP PASSWORD (not your normal password). 2-step verification must be on: myaccount.google.com/apppasswords");
-    if (/ECONNREFUSED|ETIMEDOUT|ENOTFOUND/i.test(e.message)) hint("Check SMTP_HOST/SMTP_PORT, and that your network or antivirus is not blocking port 465.");
+    if (/ECONNREFUSED|ETIMEDOUT|ENOTFOUND/i.test(e.message)) hint("Check SMTP_HOST/SMTP_PORT, and that your network or antivirus is not blocking port 465. (Render's free plan blocks SMTP: use EMAIL_RELAY_URL there.)");
     return;
   }
   try {
@@ -87,7 +98,59 @@ async function mailCheck() {
   }
 }
 
+async function storageCheck() {
+  console.log("\n4) File storage");
+  if (!process.env.CLOUDINARY_URL) {
+    ok("no CLOUDINARY_URL, so files are kept on this computer's disk (fine for testing)");
+    hint("On Render's free plan you MUST set CLOUDINARY_URL, or uploads vanish on every restart.");
+    return;
+  }
+  const fs = require("fs"), os = require("os"), path = require("path");
+  let cloudinary, store;
+  try {
+    cloudinary = require("cloudinary").v2;
+    store = require("./store-cloud");
+  } catch (e) {
+    bad("CLOUDINARY_URL is not valid: " + e.message);
+    hint("It must look exactly like: cloudinary://API_KEY:API_SECRET@CLOUD_NAME   (copy it from Cloudinary > Settings > API Keys)");
+    return;
+  }
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const cleanup = [];
+  try {
+    await store.writeDoc("setup-test", { ok: true });
+    cleanup.push(() => cloudinary.uploader.destroy("saxon/data/setup-test.json", { resource_type: "raw", invalidate: true }));
+    const doc = await store.readDoc("setup-test");
+    if (doc?.ok) ok("saved a data file to Cloudinary and read it back"); else bad("data file did not read back correctly");
+
+    const tmp = path.join(os.tmpdir(), "saxon-setup-test.png");
+    fs.writeFileSync(tmp, png);
+    const saved = await store.saveMedia("gallery", "setup-test", tmp, { kind: "image", ext: "png" });
+    cleanup.push(() => store.removeMedia("gallery", saved));
+    const pic = await fetch(saved.url);
+    if (pic.ok) ok("uploaded a test photo and opened it from its public address"); else bad(`uploaded photo could not be opened (HTTP ${pic.status})`);
+
+    await store.saveRef("SETUP0", png, "png");
+    cleanup.push(() => cloudinary.uploader.destroy("saxon/refs/SETUP0", { resource_type: "image", type: "authenticated", invalidate: true }));
+    const priv = await store.readRef("SETUP0");
+    if (priv && priv.buffer.length > 0) ok("saved a private reference picture and opened it with a signed link"); else bad("private reference picture could not be opened with a signed link");
+  } catch (e) {
+    bad("Cloudinary problem: " + (e.message || e));
+    if (/cloud_name|Invalid.*cloud/i.test(e.message)) hint("The cloud name in CLOUDINARY_URL looks wrong.");
+    if (/api_key|api_secret|Invalid.*Signature|Unknown API key|Missing credentials|Must supply|401|403/i.test(e.message)) hint("The API key or secret in CLOUDINARY_URL is wrong. Copy it again from Cloudinary > Settings > API Keys.");
+    if (/ENOTFOUND|ETIMEDOUT|fetch failed/i.test(e.message)) hint("Cannot reach Cloudinary. Check your internet connection.");
+  } finally {
+    for (const fn of cleanup.reverse()) { try { await fn(); } catch { /* best effort */ } }
+  }
+}
+
+// Run everything:  npm run test-setup      Run one part:  node test-setup.js storage   (or: env calendar email)
+const want = process.argv.slice(2);
+const run = (name) => want.length === 0 || want.includes(name);
 (async () => {
-  if (await envCheck()) { await calendarCheck(); await mailCheck(); }
+  if (want.length === 0 || want.includes("env")) { if (!(await envCheck()) && want.length === 0) { console.log("\nDone.\n"); return; } }
+  if (run("calendar")) await calendarCheck();
+  if (run("email")) await mailCheck();
+  if (run("storage")) await storageCheck();
   console.log("\nDone.\n");
 })();

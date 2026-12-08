@@ -1,0 +1,50 @@
+# Optional "Blueprint": Render reads this to set the server up for you (FREE plan).
+# On the free plan the disk is wiped on every restart and email over SMTP is blocked, so:
+#   - photos, videos and the artist/gallery lists live in Cloudinary   (CLOUDINARY_URL)
+#   - emails go out through a Google Apps Script relay                 (EMAIL_RELAY_URL / EMAIL_RELAY_TOKEN)
+services:
+  - type: web
+    name: saxon-api
+    runtime: node
+    region: frankfurt          # closest Render region to Kenya
+    plan: free
+    rootDir: server            # the Node server lives in the /server folder
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: STUDIO_NAME
+        value: Saxon Tattoo
+      - key: STUDIO_LOCATION
+        value: Utawala, Shooters, Nairobi
+      - key: CANCEL_HOURS_BEFORE
+        value: "24"
+      # Generated for you, once. Do not change later (it would break existing cancel links).
+      - key: CANCEL_SECRET
+        generateValue: true
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      # Render asks you to type these in when you create the Blueprint
+      - key: CLIENT_URL
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CALENDAR_ID
+        sync: false
+      - key: GOOGLE_SERVICE_ACCOUNT_BASE64
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: EMAIL_RELAY_URL
+        sync: false
+      - key: EMAIL_RELAY_TOKEN
+        sync: false

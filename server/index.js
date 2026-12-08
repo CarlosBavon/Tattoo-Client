@@ -2,7 +2,8 @@ const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 const crypto = require("crypto");
 const fs = require("fs");
-const { REFS_DIR, GALLERY_DIR, ARTISTS_DIR } = require("./storage");
+const { GALLERY_DIR, ARTISTS_DIR } = require("./storage");
+const store = require("./store");
 const artistStore = require("./artists");
 const express = require("express");
 const cors = require("cors");
@@ -17,7 +18,10 @@ const { sendEmails, sendCancellationEmails } = require("./mailer");
 const app = express();
 app.set("trust proxy", 1);
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-app.use(cors({ origin: (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()), methods: ["GET", "POST", "PATCH", "DELETE"] }));
+// Website addresses allowed to talk to this server. Trailing slashes and blanks are ignored, so
+// "https://site.com/" and "https://site.com" both work.
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000").split(",").map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
+app.use(cors({ origin: allowedOrigins, methods: ["GET", "POST", "PATCH", "DELETE"] }));
 app.use(express.json({ limit: "10kb" }));
 app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 600, standardHeaders: true, legacyHeaders: false }));
 const bookingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
@@ -133,7 +137,7 @@ app.post("/api/bookings", bookingLimiter, handleUpload, async (req, res) => {
     });
     booking.eventLink = event.htmlLink;
     if (image) {
-      try { await fs.promises.writeFile(path.join(REFS_DIR, `${id}.${image.ext}`), image.buffer); }
+      try { await store.saveRef(id, image.buffer, image.ext); }
       catch (e) { console.error("Could not save reference image:", e.message); }
     }
     booking.cancelToken = makeToken(event.id);
@@ -238,6 +242,14 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = process.env.PORT || 5000;
-const missing = ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "SMTP_USER", "SMTP_PASS", "CANCEL_SECRET", "GOOGLE_CLIENT_ID", "ADMIN_SESSION_SECRET"].filter((k) => !process.env[k]);
+const needed = ["GOOGLE_CALENDAR_ID", "ADMIN_EMAIL", "CANCEL_SECRET", "GOOGLE_CLIENT_ID", "ADMIN_SESSION_SECRET", ...(process.env.EMAIL_RELAY_URL ? ["EMAIL_RELAY_TOKEN"] : ["SMTP_USER", "SMTP_PASS"])];
+const missing = needed.filter((k) => !process.env[k]);
 if (missing.length) console.warn("WARNING: missing in .env:", missing.join(", "));
-app.listen(port, () => console.log(`Booking server running on port ${port}`));
+app.listen(port, () => {
+  console.log(`Booking server running on port ${port}`);
+  console.log(`Allowed website origins: ${allowedOrigins.join(", ")}`);
+  console.log(`Storage: ${store.mode} | Email: ${require("./transport").mode()}`);
+  // Render sets RENDER=true. These two mistakes silently lose data / emails on its free plan, so shout about them.
+  if (process.env.RENDER && !process.env.CLOUDINARY_URL) console.warn("WARNING: on Render without CLOUDINARY_URL. Uploads and the artist/gallery lists will be LOST on every restart.");
+  if (process.env.RENDER && !process.env.EMAIL_RELAY_URL) console.warn("WARNING: on Render without EMAIL_RELAY_URL. The free plan blocks SMTP, so booking emails will fail.");
+});

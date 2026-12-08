@@ -1,7 +1,8 @@
-const fs = require("fs/promises");
-const { GALLERY_JSON } = require("./storage");
+const store = require("./store");
 
-// Tiny JSON "database". Writes are queued so two uploads can't overwrite each other.
+// The gallery list is one small document. It is cached in memory, and every change is saved through
+// the store (disk or Cloudinary). Writes are queued so two uploads can't overwrite each other.
+let cache = null;
 let queue = Promise.resolve();
 const lock = (fn) => {
   const run = queue.then(fn, fn);
@@ -10,24 +11,19 @@ const lock = (fn) => {
 };
 
 async function readAll() {
-  try {
-    return JSON.parse(await fs.readFile(GALLERY_JSON, "utf8"));
-  } catch (e) {
-    if (e.code === "ENOENT") return [];
-    throw e;
-  }
+  if (!cache) cache = (await store.readDoc("gallery")) || [];
+  return cache;
 }
 async function writeAll(items) {
-  const tmp = `${GALLERY_JSON}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-  await fs.rename(tmp, GALLERY_JSON);
+  await store.writeDoc("gallery", items);
+  cache = items;
 }
 
-const list = async () => (await readAll()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-const add = (item) => lock(async () => { const all = await readAll(); all.push(item); await writeAll(all); return item; });
+const list = async () => [...(await readAll())].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const add = (item) => lock(async () => { const all = [...(await readAll()), item]; await writeAll(all); return item; });
 const remove = (id) =>
   lock(async () => {
-    const all = await readAll();
+    const all = [...(await readAll())];
     const i = all.findIndex((x) => x.id === id);
     if (i < 0) return null;
     const [item] = all.splice(i, 1);

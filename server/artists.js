@@ -1,5 +1,4 @@
-const fs = require("fs/promises");
-const { ARTISTS_JSON } = require("./storage");
+const store = require("./store");
 
 // First run only: the artists the site started with. After that the admin page owns this list.
 const DEFAULTS = [
@@ -16,20 +15,19 @@ const lock = (fn) => {
   return run;
 };
 
+let cache = null;
 async function writeAll(items) {
-  const tmp = `${ARTISTS_JSON}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(items, null, 2));
-  await fs.rename(tmp, ARTISTS_JSON);
+  await store.writeDoc("artists", items);
+  cache = items;
 }
 async function readAll() {
-  try {
-    return JSON.parse(await fs.readFile(ARTISTS_JSON, "utf8"));
-  } catch (e) {
-    if (e.code !== "ENOENT") throw e;
-    const seeded = DEFAULTS.map((a) => ({ ...a, styles: [...a.styles], createdAt: new Date().toISOString() }));
-    await writeAll(seeded);
-    return seeded;
-  }
+  if (cache) return cache;
+  const saved = await store.readDoc("artists");
+  if (saved) { cache = saved; return cache; }
+  // First run only: start with the default artists
+  const seeded = DEFAULTS.map((a) => ({ ...a, styles: [...a.styles], createdAt: new Date().toISOString() }));
+  await writeAll(seeded);
+  return seeded;
 }
 
 const slug = (name) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "artist";

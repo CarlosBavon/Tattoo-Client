@@ -12,7 +12,8 @@ const { sendCancellationEmails } = require("./mailer");
 const { sniffMedia } = require("./media");
 const gallery = require("./gallery");
 const artists = require("./artists");
-const { GALLERY_DIR, REFS_DIR, ARTISTS_DIR, TMP_DIR } = require("./storage");
+const { TMP_DIR } = require("./storage");
+const store = require("./store");
 
 const router = express.Router();
 const SITE = () => (process.env.SITE_URL || (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0]).trim().replace(/\/$/, "");
@@ -80,15 +81,15 @@ router.get("/admin/bookings", requireAdmin, async (_req, res) => {
 router.get("/admin/bookings/:ref/image", requireAdmin, async (req, res) => {
   const ref = validRef(req.params.ref);
   if (!ref) return res.status(400).json({ error: "Invalid reference." });
-  for (const ext of ["jpg", "png", "webp"]) {
-    const file = path.join(REFS_DIR, `${ref}.${ext}`);
-    try {
-      await fsp.access(file);
-      res.set({ "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
-      return res.sendFile(file);
-    } catch { /* try next extension */ }
+  try {
+    const found = await store.readRef(ref);
+    if (!found) return res.status(404).json({ error: "No reference photo for this booking." });
+    res.set({ "Content-Type": found.type, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+    res.send(found.buffer);
+  } catch (err) {
+    console.error("Reference picture error:", err.message);
+    res.status(502).json({ error: "Could not load the reference photo." });
   }
-  res.status(404).json({ error: "No reference photo for this booking." });
 });
 
 router.post("/admin/bookings/:ref/cancel", requireAdmin, async (req, res) => {
@@ -128,7 +129,7 @@ router.post("/admin/bookings/:ref/status", requireAdmin, async (req, res) => {
 });
 
 // ---------- gallery ----------
-const publicItem = (i) => ({ id: i.id, type: i.type, title: i.title, style: i.style, artist: i.artist, url: `/media/${i.file}`, createdAt: i.createdAt });
+const publicItem = (i) => ({ id: i.id, type: i.type, title: i.title, style: i.style, artist: i.artist, url: i.url || `/media/${i.file}`, createdAt: i.createdAt });
 
 router.get("/gallery", async (_req, res) => {
   try {
@@ -172,9 +173,8 @@ router.post(
       if (artist && !(await artists.get(artist))) { await discard(); return res.status(400).json({ error: "Invalid artist." }); }
 
       const id = crypto.randomBytes(6).toString("hex");
-      const stored = `${id}.${kind.ext}`;
-      await fsp.rename(file.path, path.join(GALLERY_DIR, stored));
-      const item = await gallery.add({ id, file: stored, type: kind.kind, title: String(req.body.title || "").trim().slice(0, 80) || "Untitled", style, artist, createdAt: new Date().toISOString() });
+      const saved = await store.saveMedia("gallery", id, file.path, { ext: kind.ext, kind: kind.kind, type: kind.type });
+      const item = await gallery.add({ id, file: saved.file, url: saved.url, resourceType: saved.resourceType, type: kind.kind, title: String(req.body.title || "").trim().slice(0, 80) || "Untitled", style, artist, createdAt: new Date().toISOString() });
       res.status(201).json({ item: publicItem(item) });
     } catch (err) {
       console.error("Gallery upload error:", err.message);
@@ -189,7 +189,7 @@ router.delete("/admin/gallery/:id", requireAdmin, async (req, res) => {
     if (!/^[a-f0-9]{12}$/.test(req.params.id)) return res.status(400).json({ error: "Invalid id." });
     const item = await gallery.remove(req.params.id);
     if (!item) return res.status(404).json({ error: "Item not found." });
-    await fsp.unlink(path.join(GALLERY_DIR, item.file)).catch(() => {});
+    await store.removeMedia("gallery", item);
     res.json({ ok: true });
   } catch (err) {
     console.error("Gallery delete error:", err.message);
@@ -198,7 +198,7 @@ router.delete("/admin/gallery/:id", requireAdmin, async (req, res) => {
 });
 
 // ---------- artists ----------
-const publicArtist = (a) => ({ id: a.id, name: a.name, role: a.role, bio: a.bio, styles: a.styles, photoUrl: a.photo ? `/media/artists/${a.photo}` : null });
+const publicArtist = (a) => ({ id: a.id, name: a.name, role: a.role, bio: a.bio, styles: a.styles, photoUrl: a.photo ? (a.photoUrl || `/media/artists/${a.photo}`) : null });
 
 router.get("/artists", async (_req, res) => {
   try {
@@ -240,24 +240,26 @@ async function storeArtistPhoto(file) {
   await fh.close();
   const kind = sniffMedia(head);
   if (!kind || kind.kind !== "image") return { error: "Photo must be a JPG, PNG or WebP image." };
-  const name = `${crypto.randomBytes(8).toString("hex")}.${kind.ext}`;
-  await fsp.rename(file.path, path.join(ARTISTS_DIR, name));
-  return { name };
+  const id = crypto.randomBytes(8).toString("hex");
+  const saved = await store.saveMedia("artists", id, file.path, { ext: kind.ext, kind: "image", type: kind.type });
+  return { name: saved.file, url: saved.url };
 }
 const dropUpload = (file) => (file ? fsp.unlink(file.path).catch(() => {}) : Promise.resolve());
-const dropArtistPhoto = (name) => (name ? fsp.unlink(path.join(ARTISTS_DIR, name)).catch(() => {}) : Promise.resolve());
+const dropArtistPhoto = (name) => (name ? store.removeMedia("artists", { file: name, resourceType: "image" }) : Promise.resolve());
 
 router.post("/admin/artists", requireAdmin, takeArtistPhoto, async (req, res) => {
   try {
     const parsed = parseArtist(req.body || {});
     if (parsed.error) { await dropUpload(req.file); return res.status(400).json({ error: parsed.error }); }
     let photo = "";
+    let photoUrl = "";
     if (req.file) {
       const stored = await storeArtistPhoto(req.file);
       if (stored.error) { await dropUpload(req.file); return res.status(400).json({ error: stored.error }); }
       photo = stored.name;
+      photoUrl = stored.url;
     }
-    const item = await artists.add({ ...parsed.value, photo });
+    const item = await artists.add({ ...parsed.value, photo, photoUrl });
     res.status(201).json({ artist: publicArtist(item) });
   } catch (err) {
     console.error("Artist add error:", err.message);
@@ -276,8 +278,10 @@ router.patch("/admin/artists/:id", requireAdmin, takeArtistPhoto, async (req, re
       const stored = await storeArtistPhoto(req.file);
       if (stored.error) { await dropUpload(req.file); return res.status(400).json({ error: stored.error }); }
       patch.photo = stored.name;
+      patch.photoUrl = stored.url;
     } else if (req.body.removePhoto === "true") {
       patch.photo = "";
+      patch.photoUrl = "";
     }
     const done = await artists.update(req.params.id, patch);
     if (!done) return res.status(404).json({ error: "Artist not found." });

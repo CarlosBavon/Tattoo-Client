@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ARTISTS as FALLBACK } from "../data/siteData";
+import { mediaUrl } from "../utils/mediaUrl";
 
 const API = process.env.REACT_APP_API_URL || "";
 
@@ -8,7 +9,7 @@ let cache = null;
 let inflight = null;
 const subscribers = new Set();
 
-const withPhoto = (a) => ({ ...a, photo: a.photoUrl ? `${API}${a.photoUrl}` : null });
+const withPhoto = (a) => ({ ...a, photo: mediaUrl(a.photoUrl) });
 
 async function fetchArtists() {
   try {

@@ -26,6 +26,14 @@ function ScrollToTop() {
   return null;
 }
 
+// The free server goes to sleep when nobody has used it for a while. Poking it as soon as the site opens
+// means it is awake by the time a visitor reaches the booking page.
+function useWakeServer() {
+  useEffect(() => {
+    fetch(`${process.env.REACT_APP_API_URL || ""}/api/health`).catch(() => {});
+  }, []);
+}
+
 // Keeps page content below the fixed header, whatever its height is on each screen size
 function useHeaderHeight() {
   useEffect(() => {
@@ -41,6 +49,7 @@ function useHeaderHeight() {
 
 function App() {
   useHeaderHeight();
+  useWakeServer();
   return (
     <HelmetProvider>
     <BrowserRouter>

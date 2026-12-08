@@ -4,6 +4,7 @@ import { faCloudArrowUp, faTrash, faXmark, faPlay } from "@fortawesome/free-soli
 import { useAuth } from "../../context/AuthContext";
 import { STYLES } from "../../data/siteData";
 import { useArtists } from "../../hooks/useArtists";
+import { mediaUrl } from "../../utils/mediaUrl";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE = 10 * 1024 * 1024;
@@ -168,7 +169,7 @@ function AdminGallery() {
         {items.map((i) => (
           <li key={i.id} className="admin-tile">
             <div className="admin-thumb">
-              {i.type === "video" ? <video src={`${apiBase}${i.url}#t=0.1`} preload="metadata" muted playsInline /> : <img src={`${apiBase}${i.url}`} alt={i.title} loading="lazy" />}
+              {i.type === "video" ? <video src={`${mediaUrl(i.url)}#t=0.1`} preload="metadata" muted playsInline /> : <img src={mediaUrl(i.url)} alt={i.title} loading="lazy" />}
               {i.type === "video" && <span className="video-badge"><FontAwesomeIcon icon={faPlay} /> Video</span>}
             </div>
             <p className="admin-tile-title">{i.title}</p>

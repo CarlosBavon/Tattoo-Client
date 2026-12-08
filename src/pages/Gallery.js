@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faXmark, faChevronLeft, faChevronRight, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { GALLERY, STYLES } from "../data/siteData";
 import { useArtists } from "../hooks/useArtists";
+import { mediaUrl } from "../utils/mediaUrl";
 import { PageHeader, ArtTile, CtaBand } from "../components/Ui";
 import Seo from "../components/Seo";
 import "../styles/Admin.css";
@@ -35,7 +36,7 @@ function Gallery() {
     const ctrl = new AbortController();
     fetch(`${API}/api/gallery`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d) => setUploaded((d.items || []).map((i) => ({ ...i, src: `${API}${i.url}` }))))
+      .then((d) => setUploaded((d.items || []).map((i) => ({ ...i, src: mediaUrl(i.url) }))))
       .catch((e) => { if (e.name !== "AbortError") setUploaded([]); });
     return () => ctrl.abort();
   }, []);

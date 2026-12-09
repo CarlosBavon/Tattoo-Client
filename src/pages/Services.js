@@ -6,19 +6,17 @@ import Seo from "../components/Seo";
 function Services() {
   return (
     <main className="page">
-      <Seo title="Tattoo Services & Pricing" description="Custom tattoos, fine line, black & grey realism, cover-ups, flash and touch-ups in Utawala, Nairobi. Tattoos start from KES 1,000. See how it works." path="/services" />
+      <Seo title="Tattoo Services" description="Custom tattoos, fine line, black & grey realism, cover-ups, flash and touch-ups in Utawala, Nairobi. Tattoos start from KES 1,000. See how it works." path="/services" />
       <div className="container">
-        <PageHeader caption="WHAT WE DO" title="SERVICES" text="Prices are starting points. We confirm your final quote after the consult." />
+        <PageHeader caption="WHAT WE DO" title="SERVICES" text="Choose a service to get started. Your final price is confirmed with the manager before you book." />
         <section className="section grid">
           {SERVICES.map((s) => (
             <article className="card card-body service-card" key={s.id}>
               <h2 className="card-title">{s.name}</h2>
               <p>{s.desc}</p>
-              <dl className="meta">
-                <div><dt>Price</dt><dd>{s.from}</dd></div>
-                <div><dt>Time</dt><dd>{s.length}</dd></div>
-              </dl>
-              <Link className="btn" to={`/booking?service=${s.id}`}>Book {s.name.toLowerCase()}</Link>
+              <div className="card-actions">
+                <Link className="btn" to={`/booking?service=${s.id}`}>Book {s.name.toLowerCase()}</Link>
+              </div>
             </article>
           ))}
         </section>

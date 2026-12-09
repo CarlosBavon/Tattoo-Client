@@ -878,6 +878,9 @@
   }
 }
 @media (max-width: 700px) {
+  .page {
+    padding-top: 7rem;
+  }
   .two-col,
   .field-row {
     grid-template-columns: 1fr;

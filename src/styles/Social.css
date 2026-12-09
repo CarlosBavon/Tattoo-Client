@@ -65,15 +65,19 @@
   transform: translateY(-2px);
 }
 
-@media (max-width: 768px) {
-  .location p,
-  .time p {
-    display: none;
+/* Phones: keep the address and hours visible. Stack them on the left, icons on the right. */
+@media (max-width: 560px) {
+  .social {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "place icons"
+      "hours icons";
+    row-gap: 4px;
+    column-gap: 12px;
+    align-items: center;
   }
-}
-
-@media (max-width: 360px) {
-  .time {
-    display: none;
-  }
+  .location { grid-area: place; margin-left: 0; }
+  .time { grid-area: hours; }
+  .socials { grid-area: icons; margin-right: 0; }
 }
